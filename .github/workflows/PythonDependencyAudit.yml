@@ -18,7 +18,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest]
-        python-version: ['3.9', '3.10', '3.11', '3.12', '3.13']
+        python-version: ['3.12', '3.13', '3.14', '3.15']
     runs-on: ${{ matrix.os }}
     name: 审计在 ${{ matrix.os }} 上使用 Python ${{ matrix.python-version }}
     permissions:
@@ -27,7 +27,7 @@ jobs:
 
     steps:
       - name: 加固运行器（审计所有出站调用）
-        uses: step-security/harden-runner@58077d3c7e43986b6b15fba718e8ea69e387dfcc # v2.15.1
+        uses: step-security/harden-runner@5ef0c079ce82195b2a36a210272d6b661572d83e # v2.14.2
         with:
           egress-policy: audit
       - name: 检出仓库
