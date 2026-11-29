@@ -42,3 +42,8 @@ Thumbs.db
 .env.local
 AstrBot/
 astrbot/
+
+# Coverage / test reports
+.coverage
+coverage.xml
+junit.xml

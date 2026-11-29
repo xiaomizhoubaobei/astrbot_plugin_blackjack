@@ -225,7 +225,7 @@ jobs:
 
           if [ -z "$PREVIOUS_TAG" ]; then
             # 首次 Release
-            NOTES="## 🎉 首次 Release v${VERSION}\n\n这是宝藏袋插件的首次正式 Release。\n\n### 功能特性\n\n- 一言: 获取随机一句话\n- 颜值评分: 发送人像图片获取来自百度的颜值评分\n- 王者荣耀: 查询王者荣耀英雄资料\n- 手写体生成: 生成手写样式的图片\n- 随机美女图片: 获取一张随机美女图片\n- 伤感语录: 获取一条伤感语录\n- 星座运势: 查询星座运势\n- 天气查询: 查询指定城市的天气\n\n### 使用方法\n\n请参考项目 README.md 了解详细使用方法。"
+            NOTES="## 🎉 首次 Release v${VERSION}\n\n这是 21点游戏插件 的首次正式 Release。\n\n### 功能特性\n\n- 经典21点规则，BJ 赔率 3:2，庄家小于17点必拿牌\n- PVE 模式：玩家对战 AI 庄家\n- PVP 模式：玩家之间对战（无庄家）\n- 下注、加倍、分牌、投降、保险等高级玩法\n- 个人战绩统计与盈亏排行榜\n\n### 使用方法\n\n请参考项目 README.md 了解详细使用方法。"
           else
             # 检查是否存在 CHANGELOG.md
             if [ -f "CHANGELOG.md" ]; then

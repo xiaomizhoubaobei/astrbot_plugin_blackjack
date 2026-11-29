@@ -818,13 +818,12 @@ pre-commit run --all-files
 | `Scorecard.yml` | 供应链安全评分 |
 | `inclusiveness-analyzer.yml` | 包容性分析 |
 | `stale.yml` | 陈旧 Issue / PR 自动化 |
-| `issue-killer.yml` / `issue-triage.yml` | iFlow CLI 驱动的 Issue 处理与分类 |
-| `pr-review.yml` / `pr-review-killer.yml` | iFlow CLI 驱动的 PR 审查 |
-| `iflow-cli-assistant.yml` | iFlow CLI 助手 |
-| `release.yml` | 发布流程 |
+| `coverage.yml` | 单元测试与覆盖率（PR 触发，上报 Codecov） |
+| `release.yml` | 发布流程（tag 触发，构建 zip + 证据包） |
 
 > ⚠️ 上表须与 `ls .github/workflows/` 的实际结果保持一致，新增 / 删除工作流时同步更新。
-> 本仓库**没有** `ai-audit-scheduled.yml`、`coverage.yml`、Codecov 上报等链路——不要照搬其它插件仓库里关于 AI 告警分流、覆盖率单一来源、`src/` 布局的那些约定，本仓库既无 `src/` 目录也无覆盖率上报。
+> 已移除 iFlow 系列工作流（`issue-killer` / `issue-triage` / `pr-review` / `pr-review-killer` / `iflow-cli-assistant`）及对 `IFLOW_API_KEY` 的依赖。
+> 本仓库**没有** `ai-audit-scheduled.yml`，也没有 `src/` 目录；覆盖率由 `coverage.yml` 产出 `coverage.xml`，Codecov 为唯一覆盖率来源，勿照搬其它仓库的 `src/` 口径。
 
 `.cnb.yml`：CNB 在 `main` push 时通过 `git-sync` 把代码同步到 GitHub 镜像仓库 `xiaomizhoubaobei/astrbot_plugin_blackjack`（仅同步 `main` 分支）。
 
@@ -836,6 +835,7 @@ pre-commit run --all-files
 
 - 版本号维护在 `metadata.yaml`（当前 `v0.0.1`），变更记录写在 `CHANGELOG.md`，遵循 Keep a Changelog 与语义化版本。
 - 打 tag 前先更新 `metadata.yaml` 的 `version` 并合入，再由 `release.yml` 触发发布；日常 PR 不写未发布 changelog 条目。
+- `release.yml` 只由 GitHub 镜像仓库上的 `v*` tag push 触发：CNB 的 `git-sync` 仅同步 `main` 分支、不搬 tag，因此 tag 必须打在 GitHub 镜像仓库侧；`workflow_dispatch` 可在 CNB 合并后手动补发，但不会做 tag/版本一致性校验。
 
 ---
 
