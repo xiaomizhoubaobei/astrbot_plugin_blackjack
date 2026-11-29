@@ -133,10 +133,10 @@ bash install_gpg_keys.sh
 
 ## 5. 特定业务逻辑指导 (Domain Specifics)
 
-### 5.1 上游 AI 接口调用（Gitee AI）
-- **多 Key 轮询**：通过 `GiteeAIClient._get_next_api_key()` 按索引轮询多个 API Key；新增/调整 Key 解析逻辑时须保持 `parse_api_keys` 对「字符串」与「列表」两种配置的兼容。
-- **限流与错误转换**：上游为 OpenAI 兼容接口，`429 Too Many Requests`、认证失败、`5xx` 等异常须在 API 层统一转换为中文 `RuntimeError`，由命令层捕获后回包友好提示，禁止把原始堆栈直接抛给用户。
-- **防抖与并发**：请求统一走 `core/command_utils.check_rate_limit`（`DEBOUNCE_SECONDS=10`）与 `is_processing` 互斥，避免同一用户高频触发生图。
+### 5.1 游戏状态与持久化（虚拟货币 / 战绩）
+- **存储后端**：玩家余额与战绩统一走 `astrbot.api.sp` 的 `global_get` / `global_put`，key 命名为 `blackjack_balance_{user_id}` / `blackjack_stats_{user_id}`；新增统计字段时须兼容 `BlackjackStats.from_dict` 的缺省值，避免老数据缺字段报错。
+- **虚拟货币**：`game_logic.py` 的 `charge` / `payout` 负责扣款与赔付，初始余额 1000；余额不足时 `charge` 返回 `False`，由加入阶段据此回包，禁止在业务代码里直接改动 sp 的原始值。
+- **并发互斥**：`GameSession` 用 `_processing` 标志做操作互斥、用 `_timer_task` 统一管理阶段超时定时器；新增动作须沿用该模式，避免同一时刻重复处理消息导致重复扣款/发牌。
 
 ## 6. CNB OpenAPI 操作规范 (CNB OpenAPI Operations)
 
@@ -196,7 +196,7 @@ SuperNPC 通过 **`/app/scripts/bailian-memory.py`** 接入**阿里云百炼记�
 
 - 官方文档：<https://docs.agent.bailian.aliyun.com/zh/api/memory/fragments/add-memory>（同组还有「搜索 / 列出 / 更新 / 删除记忆」与「用户画像」接口）。
 
-> **📌 运行时 vs 仓库的边界（先读这条，避免照抄路径撞空）**：本脚本是 **SuperNPC 运行时能力**，真身固化在**运行时镜像的 `/app/scripts/bailian-memory.py`**，与物理上由哪个仓库（如本仓库 `astrbot_plugin_models_ai`，一个 AstrBot 生图插件）拉起 NPC **毫无血缘**。因此：
+> **📌 运行时 vs 仓库的边界（先读这条，避免照抄路径撞空）**：本脚本是 **SuperNPC 运行时能力**，真身固化在**运行时镜像的 `/app/scripts/bailian-memory.py`**，与物理上由哪个仓库（如本仓库 `astrbot_plugin_blackjack`，一个 AstrBot 21 点游戏插件）拉起 NPC **毫无血缘**。因此：
 > 1. 本章所有命令示例一律使用**运行时绝对路径 `/app/scripts/bailian-memory.py`**，可直接复制执行，**不依赖当前工作目录**；
 > 2. **不要**把该脚本复制进被拉起仓库（会污染其项目边界），也**不要**假定被拉起仓库内存在 `scripts/bailian-memory.py`；
 > 3. 要改脚本本体，应去 **SuperNPC 仓库**改；被拉起仓库要动的只是**文档口径**（同类教训见 1.5 节：早期 `scripts/gpg-setup.sh` 等文件本仓库并不存在的注记）；
@@ -637,7 +637,7 @@ python3 /app/scripts/bailian-memory.py delete --node-id node_abc
 
 ---
 
-## 10. 本项目技术上下文（astrbot_plugin_models_ai）
+## 10. 本项目技术上下文（astrbot_plugin_blackjack）
 
 > 本章内容描述**本仓库实际代码**（项目概览 / 目录结构 / 架构 / 指令 / 约定 / 开发环境），供 Agent 快速建立项目认知。
 > 原先独立存在的 `AGENT.md` 已合并至此，**不再保留该文件**（`AGENT.md` 与 `AGENTS.md` 仅差一个字母，易被误判为重复文件）。
@@ -646,15 +646,15 @@ python3 /app/scripts/bailian-memory.py delete --node-id node_abc
 
 | 项目 | 说明 |
 | --- | --- |
-| 名称 | `astrbot_plugin_models_ai` |
+| 名称 | `astrbot_plugin_blackjack` |
 | 类型 | AstrBot 插件（Python） |
-| 版本 | v0.0.8 |
+| 版本 | v0.0.1 |
 | 作者 | 祁筱欣 |
-| Python | 3.12+（CI 使用 black/flake8，声明 3.12+；pre-commit 中 black 指定 3.11） |
-| 上游 API | Gitee AI（`https://ai.gitee.com/v1`，OpenAI 兼容接口） |
-| 主要依赖 | `aiofiles`, `aiohttp`, `openai`, `deprecated`（另用 `httpx`） |
+| Python | 3.12+（README 徽章与 CI 矩阵声明） |
+| 运行依赖 | 无第三方 pip 依赖（`requirements.txt` 为空）；`astrbot.api` 由 AstrBot 宿主提供 |
+| 功能 | 21 点游戏，支持 PVE（对战 AI 庄家）与 PVP（无庄家）两种模式，含下注、加倍、分牌、投降、保险等玩法 |
 
-插件把 Gitee AI 的多模态生图能力封装为 AstrBot 指令 + LLM 工具，支持提示词比例解析、多 API Key 轮询、请求防抖、图片自动清理。
+插件把赌场级 21 点规则封装为 AstrBot 指令 + 群内自然语言消息交互，战绩与虚拟币通过 `astrbot.api.sp` 持久化。
 
 ---
 
@@ -662,35 +662,22 @@ python3 /app/scripts/bailian-memory.py delete --node-id node_abc
 
 ```
 .
-├── main.py                 # 插件主入口：AIImage(Star) 类、指令注册、LLM 工具注册、资源清理
+├── __init__.py             # 插件包标识（当前为空）
+├── main.py                 # 插件主入口：BlackjackStar(Star)、@command 指令注册、handle_message 消息分发
+├── game_logic.py           # 核心逻辑与类型：GamePhase/HandState/PlayerState、牌堆与算分、虚拟币与战绩读写
+├── game_session.py         # 游戏会话状态机 GameSession：发牌/要牌/停牌/加倍/分牌/投降/保险/结算/超时
+├── models.py               # 数据模型：BlackjackConfig、BlackjackStats
 ├── metadata.yaml           # 插件元数据（name/desc/version/author/repo）
-├── _conf_schema.json       # AstrBot 配置 schema（api_key/model/size 等）
-├── requirements.txt        # 运行依赖
-├── commands/               # 指令处理逻辑
-│   ├── __init__.py         # 命令函数导出
-│   ├── generate.py         # /ai-gitee generate 文生图
-│   ├── style.py            # /ai-gitee style 风格转换（文生图/图生图）
-│   ├── style_prompts.json  # 风格提示词字典（约 190+ 条，运行时加载）
-│   ├── ai_edit.py          # /ai-gitee ai-edit AI 图片编辑
-│   ├── text2image.py       # /ai-gitee text2image 模型列表
-│   ├── switch_model.py     # /ai-gitee switch-model 切换模型
-│   └── help.py             # /ai-gitee help 帮助
-├── core/                   # 核心公共能力
-│   ├── config.py           # 常量与配置解析（默认模型/尺寸/比例表等）
-│   ├── client_manager.py   # AsyncOpenAI 客户端与 aiohttp/httpx 会话复用
-│   ├── image_manager.py    # 图片下载/保存/base64 落盘/过期清理
-│   ├── rate_limiter.py     # 防抖与并发控制
-│   └── command_utils.py    # check_rate_limit / parse_prompt_and_size / 图片提取
-├── gitee/                  # Gitee AI 接入层
-│   ├── api_client.py       # GiteeAIClient：generate_image / get_models / edit_image
-│   └── model_manager.py    # ModelLister：模型列表拉取与格式化
-├── llm_tools/
-│   └── draw.py             # LLM 工具 draw_image 实现
-├── docs/                   # 文档（开发指南、功能总览、roadmap 等）
-├── .github/workflows/      # CI：CodeQL、安全检查、PR 审查、release 等
-├── .cnb.yml                # CNB 云端流水线（开发环境 + 同步至 GitHub）
-└── install_gpg_keys.sh     # GPG 签名环境安装脚本
+├── requirements.txt        # 运行依赖（当前为空）
+├── logo.png                # 插件图标
+├── plugin_features/        # 功能规划文档（按 basic_gameplay / economy_system / player_experience 等分类）
+├── .github/workflows/      # CI：代码质量、安全扫描、依赖审计、PR/Issue 自动化、release 等
+├── .cnb.yml                # CNB 云端流水线（开发环境 + main push 同步至 GitHub 镜像）
+├── install_gpg_keys.sh     # GPG 签名环境安装脚本
+├── README.md / CHANGELOG.md / CONTRIBUTING.md / SECURITY.md / LICENSE
 ```
+
+> `plugin_features/` 下是按主题分类的**功能规划/设计文档**（如多人支持、分牌、保险、VIP、排行榜等），不是已实现代码；改动玩法前先读对应文档与 `game_session.py` 的实际实现，勿以规划文档当现状。
 
 ---
 
@@ -699,59 +686,72 @@ python3 /app/scripts/bailian-memory.py delete --node-id node_abc
 ```
 AstrBot 消息事件
       │
-      ▼
-main.py  AIImage(Star)   ── 指令组 ai-gitee / LLM 工具 draw_image
+      ├── @command 指令 ──► main.py BlackjackStar
+      │                        ├─ cmd_blackjack_create 创建 GameSession 存入 self.games[session_id]
+      │                        ├─ cmd_blackjack_force_end 退注并销毁
+      │                        ├─ cmd_blackjack_stats / rank 读 sp 战绩
+      │                        └─ cmd_blackjack 帮助
       │
-      ├── commands/*       命令层：参数解析、防抖、调用 API、回包
-      │        │
-      │        └── core/command_utils.py  check_rate_limit / parse_prompt_and_size
-      ▼
-gitee/api_client.py  GiteeAIClient   ── 多 Key 轮询
-      │
-      ├── core/client_manager.py   AsyncOpenAI / aiohttp / httpx 复用
-      └── core/image_manager.py    下载·base64 落盘·定期清理
-                                     │
-                                     ▼
-                            本地图片目录（StarTools 数据目录/images）
+      └── 普通群消息 ──► BlackjackStar.handle_message
+                           │  按 game.phase 分派「下注/开始/要牌/停牌/加倍/分牌/投降/保险」
+                           ▼
+                     game_session.py GameSession（状态机）
+                           │  持 players / deck / dealer_hand / phase，_processing 互斥
+                           ▼
+                     game_logic.py  纯逻辑：calc_score / is_blackjack / charge / payout / record_stat
+                           │
+                           ▼
+                     astrbot.api.sp  global_get/global_put（余额 + 战绩持久化）
 ```
 
-- 命令层与工具层均通过 `plugin.api_client` / `plugin.rate_limiter` / `plugin.model_lister` 访问能力。
-- 每个请求以 `user_id` 作为 `request_id`，统一走防抖 + `is_processing` 互斥。
-- 生图响应支持 URL 或 base64 两种格式，统一由 `ImageManager` 落地为本地文件后回包。
+- `BlackjackStar` 是 `Star` 子类，`self.games: dict[str, GameSession]` 以 `session_id`（频道/会话）为键，**每个会话同一时刻只有一局游戏**；创建时若该 key 已存在直接拒绝。
+- `GameSession` 是靠 `GamePhase` 枚举驱动的状态机，阶段流转：`IDLE → JOINING → DISTRIBUTING →（INSURANCE）→ SURRENDER → PLAYER_TURN → DEALER_TURN → SETTLEMENT → ENDED`；保险/投降阶段视庄家明牌与玩家选择跳过。
+- 玩家操作由 `handle_message` 按「中文 + 英文/缩写别名」匹配，再调用 `GameSession.action_*`；动作只改状态、回包文本，阶段推进由 `_delayed_process_current_player_turn` 等内部任务调度。
+- 结算分 PVE / PVP 两条路径：`_settle_pve`（玩家对庄家）与 `_settle_pvp`（玩家之间），统一经 `record_stat` 落库。
 
 ---
 
-### 10.4. 指令与 LLM 工具
+### 10.4. 指令与游戏内消息
 
-指令组：`/ai-gitee`
+指令（`@command`，定义于 `main.py`）：
 
-| 指令 | 用法 | 说明 |
+| 指令 | 别名 | 说明 |
 | --- | --- | --- |
-| `generate` | `/ai-gitee generate <提示词> [比例]` | 文生图 |
-| `style` | `/ai-gitee style <风格> [描述] [比例]` | 风格转换；附带图片则为图生图 |
-| `ai-edit` | `/ai-gitee ai-edit <提示词> [id\|style]` | AI 图片编辑，需附带图片，支持多图 |
-| `switch-model` | `/ai-gitee switch-model <模型名>` | 运行时切换模型 |
-| `text2image` | `/ai-gitee text2image [--type=<类型>]` | 获取模型列表 |
-| `help` | `/ai-gitee help` | 帮助信息 |
+| `blackjack` | — | 查看帮助与核心规则 |
+| `blackjack.create [-n]` | `start` | 创建新游戏；`nodealer` 为 PVP（无庄家）模式 |
+| `blackjack.end` | `stop` / `force_end` | 强制结束并退回注金 |
+| `blackjack.stats` | `stat` / `record` | 查询个人战绩 |
+| `blackjack.rank [limit]` | `ranking` / `leaderboard` | 查看盈亏排行榜（最多 20 条） |
 
-LLM 工具：`draw_image`（`llm_tools/draw.py`）——供 LLM 自然语言调用生图。
+游戏内消息（`handle_message`，按 `game.phase` 生效）：
 
-支持比例（`core/config.py:SUPPORTED_RATIOS`）：`1:1, 4:3, 3:4, 3:2, 2:3, 16:9, 9:16`
-比例解析规则：提示词末尾空格分隔的合法比例会被提取，否则默认 `1:1`。
+| 阶段 | 消息 | 动作 |
+| --- | --- | --- |
+| JOINING | `下注 <金额>` / `bet <金额>` | 加入并扣款 |
+| JOINING | `开始` / `start` | 洗牌发牌 |
+| INSURANCE | `保险` / `yes` / `insure` | 购买保险 |
+| INSURANCE | `跳过` / `no` / `skip` | 放弃保险 |
+| SURRENDER | `投降` / `surrender` | 投降退半注 |
+| SURRENDER | `开始` / `继续` / `start` | 进入玩家回合 |
+| PLAYER_TURN | `要牌` / `hit` / `h` | 要一张牌 |
+| PLAYER_TURN | `停牌` / `stand` / `s` | 停牌 |
+| PLAYER_TURN | `加倍` / `double` / `d` | 双倍下注并只再发一张 |
+| PLAYER_TURN | `分牌` / `split` / `p` | 同点数手牌拆成两手 |
 
-风格提示词来自 `commands/style_prompts.json`，新增风格时在 JSON 中追加键值即可，无需改代码。
+核心规则：BJ 赔 3:2；庄家小于 17 必拿牌；分牌 A 每手只发一张。
 
 ---
 
 ### 10.5. 关键约定
 
-- **配置**：全部走 `_conf_schema.json`，代码内默认值集中在 `core/config.py`（`DEFAULT_BASE_URL/MODEL/SIZE/...`），不要在业务代码里散落硬编码。
-- **多 Key 轮询**：`GiteeAIClient._get_next_api_key()` 按索引轮询；`parse_api_keys` 兼容字符串与列表配置。
-- **错误处理**：API 层将 OpenAI 异常转换为中文 `RuntimeError`（认证/限流/500/未知），命令层捕获后回包友好信息。
-- **防抖常量**：`DEBOUNCE_SECONDS=10`、`MAX_CACHED_IMAGES=20`、`OPERATION_CACHE_TTL=300`、`CLEANUP_INTERVAL=10`（每 N 次生成触发一次清理）。
-- **Debug 日志**：各组件均实现 `debug_log()`，受 `debug_mode` 开关控制，统一前缀如 `[GiteeAIClient]`、`[RateLimiter]`。
-- **异步优先**：所有 I/O 使用 async/await，会话与客户端复用（勿在请求内重复创建 ClientSession）。
-- **类型与文档**：函数使用类型注解，docstring 遵循 Google 风格（pydocstyle `--convention=google`），中文注释与说明。
+- **配置**：全部集中在 `models.py:BlackjackConfig`（`min_bet=10`、`deck_count=4`、`player_turn_timeout=30`、`join_phase_timeout=45`），由 `BlackjackStar.__init__` 从传入 `config` 构造，不要在业务代码里散落硬编码阈值。
+- **牌堆**：`game_logic.py:CARDS_TEMPLATE` 为 52 张牌的字符串模板（`♥️A` … `♠️K`），开局按 `deck_count` 复制后 `random.shuffle`。
+- **算分**：`calc_score` 中 A 先按 11 计入、超 21 时逐个回退为 1（软/硬 21）；`is_blackjack` 仅认「初始两张且非分牌产生」的 21 点。
+- **存储**：余额 `blackjack_balance_{user_id}`（默认 1000）、战绩 `blackjack_stats_{user_id}`（`BlackjackStats` 序列化字典），统一经 `astrbot.api.sp` 的 `global_get` / `global_put` 读写。
+- **排行榜**：`cmd_blackjack_rank` 遍历 `sp.global_get(None, [])` 的 key，筛出 `blackjack_stats_` 前缀，按 `total_profit` 降序取前 N（上限 20）。
+- **异步与互斥**：所有 I/O 用 `async/await`；`GameSession._processing` 做操作互斥，`_timer_task` + `_set_timer` / `_clear_timer` 管理阶段超时，超时走 `_handle_*_timeout` 兜底推进。
+- **日志与回包**：核心日志用 `astrbot.api.logger`（`broadcast` 当前为简化实现，打 `[Blackjack]` 前缀日志）；对用户的回复统一用 `MessageChain().message(...)` 或 `MessageEventResult().message(...).use_t2i(False)`。
+- **类型与注释**：函数使用类型注解，关键逻辑保留中文注释与 docstring。
 
 ---
 
@@ -759,17 +759,16 @@ LLM 工具：`draw_image`（`llm_tools/draw.py`）——供 LLM 自然语言调�
 
 ```bash
 # 1. 克隆
-git clone https://github.com/xiaomizhoubaobei/astrbot_plugin_models_ai.git
-cd astrbot_plugin_models_ai
+git clone https://github.com/xiaomizhoubaobei/astrbot_plugin_blackjack.git
+cd astrbot_plugin_blackjack
 
-# 2. 安装依赖
-pip install -r requirements.txt
+# 2. 依赖：requirements.txt 为空，无需额外 pip 安装
 
-# 3. 本地联调：将插件放入 AstrBot 的 data/plugins/ 目录，在插件配置中填入 Gitee AI API Key
+# 3. 本地联调：把整个插件目录放到 AstrBot 的 data/plugins/ 下，重启 AstrBot
 ```
 
+- 需要在 AstrBot 运行时上下文中测试，`astrbot.api`（`sp` / `logger` / `Star` / `AstrMessageEvent` 等）由宿主提供，本机不随插件安装。
 - CNB 云端开发环境由 `.cnb.yml` 定义（预装 vscode、多个 CLI、AstrBot 源码等）。
-- 需要在 AstrBot 运行时上下文中测试，`astrbot.api` 相关模块由宿主提供。
 
 ---
 
@@ -784,222 +783,78 @@ pre-commit install
 pre-commit run --all-files
 ```
 
-包含：`gitleaks`（密钥扫描）、`shellcheck`（Shell 脚本检查）、`pylint`、`black`、`flake8`（max-line-length=100，忽略 E203/W503）、`isort`（profile=black）、`mypy`（ignore-missing-imports）、`pydocstyle`（google）、以及基础文件检查。
+当前包含：`gitleaks`（密钥扫描）以及 `pre-commit-hooks` 的 `trailing-whitespace`、`end-of-file-fixer`、`check-yaml`、`check-added-large-files`、`check-toml` 等基础文件检查。
 
-> 与 GitHub 镜像仓库同步的三条**本地适配**（与上游 StepSecurity PR 的做法不同，勿按上游改回去）：
-> 1. `shellcheck` 取自 `shellcheck-py/shellcheck-py`，而非 `jumanjihouse/pre-commit-hooks`：后者是
->    `language: script`，要求宿主机预装 `shellcheck`，而 pre-commit.ci 的 runner 镜像里没有该命令，
->    会直接以「This check needs shellcheck」失败。
-> 2. `pylint` 只启用 `E` 级（真错误）并关闭 `E0401`/`E0402`，不开默认全量规则：pylint 的 C/R/W
->    与 black / flake8 / pydocstyle 大面积重叠，全量启用等于加一道无人维护的噪声门禁；
->    依赖（aiohttp）与宿主（`astrbot.*`）不在本机安装，且 `src/` 从仓库根被当普通目录导入，
->    pylint 会误报「相对导入越界」。
-> 3. `.github/dependabot.yml` 除根目录 `pip` 外，另加 `directory: /src` 的 `pip` 条目
->    （`interval: daily`）——本仓库依赖清单位于 `src/requirements.txt`，只靠根目录条目跟踪不到它。
+> 不要照搬其它插件仓库里 black / flake8 / mypy / pylint / isort / pydocstyle 那一整套配置——本仓库 `.pre-commit-config.yaml` 目前**没有**这些 hook；若确需引入，先核对文件实际内容再改。
 
 #### 10.7.2 代码风格
 
-- `black` 格式化，`isort --profile black` 排序 import。
-- 行宽上限 100（flake8），类型注解 + Google 风格 docstring。
-- 文件结尾保留换行，禁止尾随空格，统一 LF。
+- 遵循 PEP 8，函数/变量 `snake_case`、类 `PascalCase`、常量 `UPPER_SNAKE_CASE`。
+- 关键逻辑保留中文注释，文件结尾换行、无尾随空格、统一 LF。
 
 #### 10.7.3 Commit 规范（Conventional Commits）
 
-沿用仓库历史风格：`feat` / `fix` / `docs` / `chore` / `refactor` 等，中文描述。
-示例：`fix(gpg): 同步 install_gpg_keys.sh 至 MZAPI 规范版本`、`docs: 添加图像分析功能文档`。
+沿用仓库历史风格：`feat` / `fix` / `docs` / `chore` / `refactor` 等，**中文描述**。
+示例：`docs: 新增 AGENTS.md 智能体协作规范文档`、`fix: 修复分牌后算分异常`。
 
 #### 10.7.4 分支与 PR
 
-1. Fork / 从 `main` 拉出特性分支。
+1. 从 `main` 拉出特性分支，不在 `main` 上直接提交（用户明确要求除外）。
 2. 完成后提交 PR，说明变更点与验证方式。
-3. 面向 Issue 自动化的工作流：`issue-killer.yml`、`pr-review.yml`、`pr-review-killer.yml` 等。
+3. 本仓库 `.cnb.yml` 配置了 `main: push` 同步到 GitHub 镜像仓库（`github.com/xiaomizhoubaobei/astrbot_plugin_blackjack`），涉及镜像同步时按 §3.5 处理。
 
 ---
 
-### 10.8. CI / 自动化（`.github/workflows/`）
+### 10.8. CI / 自动化
+
+`.github/workflows/` 下的工作流（以目录实际文件为准）：
 
 | Workflow | 作用 |
 | --- | --- |
-| `CodeQL.yml` | 代码安全分析（Python 语义级，显式安装依赖 + `compileall` 自检后再提取） |
-| `ai-audit-scheduled.yml` | CodeQL 完成后自动做 AI 告警分流（见下方 §10.8.1） |
-| `security-scan.yml` / `DevSkim.yml` / `secret-scanning.yml` | 安全与密钥扫描（Bandit / DevSkim / trufflehog） |
+| `CodeQL.yml` | 代码质量 / 安全分析（名称「代码质量分析」） |
+| `security-scan.yml` / `DevSkim.yml` / `secret-scanning.yml` | 安全扫描（Bandit / DevSkim / 密钥扫描） |
+| `tfsec.yml` | IaC / 配置安全扫描 |
 | `PythonDependencyAudit.yml` / `dependency-review.yml` | 依赖审计与依赖变更审查 |
-| `tfsec.yml` | IaC 扫描（Trivy `config`，tfsec 规则集） |
 | `Scorecard.yml` | 供应链安全评分 |
 | `inclusiveness-analyzer.yml` | 包容性分析 |
 | `stale.yml` | 陈旧 Issue / PR 自动化 |
-| `release.yml` | 发布流程，**由 `v*` tag push 触发**（不再随 `main` push 自动发布，见口径注 4）；含 tag/版本一致性校验、发布包白名单边界校验、ci-evidence-pack 证据包；构建侧 Python 固定 `3.13`，见口径注 1 |
-| `coverage.yml` | 单元测试覆盖率统计并上报 Codecov（`main` push / PR，见下方 §10.8.3） |
+| `issue-killer.yml` / `issue-triage.yml` | iFlow CLI 驱动的 Issue 处理与分类 |
+| `pr-review.yml` / `pr-review-killer.yml` | iFlow CLI 驱动的 PR 审查 |
+| `iflow-cli-assistant.yml` | iFlow CLI 助手 |
+| `release.yml` | 发布流程 |
 
-> 📌 **口径统一（2026-10 同步）**：本目录工作流已与
-> `XMZZUZHI/Astrbot/astrbot_plugin_ots_memory` 的 `.github/workflows` 对齐
-> （版本钉定、`harden-runner` 升级、`ai-audit` 的公钥加密交接与来源校验等），
-> 并按本仓库的 `src/` 布局做了三处**必须保留**的本地适配，切勿在下次同步时被覆盖：
-> 1. **Python 版本一律 3.12 起**（`CodeQL.yml` / `security-scan.yml` 单版本 3.12，
->    `PythonDependencyAudit.yml` 矩阵 `3.12/3.13/3.14`，`coverage.yml` 同）
->    —— 本仓库声明 3.12+，上游模板的 3.13 起不适用。
->    **唯一例外是 `release.yml` 用 `'3.13'`**：它跑的不是插件本身，而是
->    `ci-evidence-pack`（其 `action.yml` 首个 composite step 硬断言 `python3 >= 3.13`，
->    低于此值直接 exit 1 → 证据包步骤红 → 创建 Release 被跳过）。**不要「统一」回 3.12**，
->    那正是 2026-11 那次 Release 失败的原因；同组织 `astrbot_plugin_models_ai` /
->    `astrbot_plugin_ots_memory` 的 `release.yml` 亦为 `3.13`。
-> 2. **依赖清单位于 `src/requirements.txt`**（`PythonDependencyAudit.yml` 的 `inputs`、
->    `release.yml` 的安装与打包都按此路径）；根目录另外补了 `requirements.txt` /
->    `requirements-dev.txt`，供 Dependabot 的 `directory: "/"` 条目跟踪，内容与 `src/`
->    同源，新增依赖时**两处一起改**。`.github/dependabot.yml` 现已另加
->    `directory: "/src"` 的 pip 条目，`src/requirements.txt` 的版本更新由它直接跟进。
-> 3. **`ai-audit/alert_triage_example.yaml` 的第 0 步读 `AUDIT_REPO` 环境变量**
->    （workflow 注入 `${{ github.repository }}`），不再写死仓库路径；`globals.repo`
->    仍为镜像仓库 `xiaomizhoubaobei/astrbot_plugin_gitpulse`，两者必须同源。
-> 4. **`release.yml` 由 `v*` tag push 触发**（`workflow_dispatch` 仍可手动跑）。
->    原先是 `push: main` + `paths: '**/*.py'`，任何一次代码改动都会跑发布流程，
->    版本号没动就白跑、动了又容易与 tag 错位；改为 tag 触发后「合入」与「发版」解耦。
->    **打 tag 前必须先把 `metadata.yaml` 的 `version` 改好并合入**——第 3 步会校验
->    「tag 名 == `v<metadata version>`」，不一致直接失败（手动触发不受此约束）。
->    **同时基于本次版本的变更整理 `CHANGELOG.md`**；日常 PR 不写入未发布条目，
->    避免未发布内容提前进入更新日志。
->    另：CNB 侧 `.cnb.yml` 只同步 `main` 分支、不搬 tag，故该工作流实际由
->    **GitHub 镜像仓库侧的 tag push** 触发；要与版本对得上，需在 GitHub 镜像仓库打同一个 tag。
->    证据包验签身份随之从 `@refs/heads/main` 改为 `@${{ github.ref }}`（tag 触发即 `refs/tags/<tag>`）。
+> ⚠️ 上表须与 `ls .github/workflows/` 的实际结果保持一致，新增 / 删除工作流时同步更新。
+> 本仓库**没有** `ai-audit-scheduled.yml`、`coverage.yml`、Codecov 上报等链路——不要照搬其它插件仓库里关于 AI 告警分流、覆盖率单一来源、`src/` 布局的那些约定，本仓库既无 `src/` 目录也无覆盖率上报。
 
-> ⚠️ **本表须与 `ls .github/workflows/` 的实际结果保持一致**：上述工作流均已随
-> 「迁移 `.github` 目录并适配本仓库」落地（自生图插件模板同步而来，并按本仓库的
-> `src/` 源码布局与安全基线逐项适配）。新增 / 删除工作流时，请同步更新本表，
-> 避免文档与目录再次漂移。
+`.cnb.yml`：CNB 在 `main` push 时通过 `git-sync` 把代码同步到 GitHub 镜像仓库 `xiaomizhoubaobei/astrbot_plugin_blackjack`（仅同步 `main` 分支）。
 
-`.cnb.yml`：CNB 流水线在 `main` 分支 push 时同步代码到 GitHub 上游仓库。
+#### 10.8.1 令牌安全通行原则
 
-> **OSSAR 工作流已移除（`ossar.yml`）**：上游 `github/ossar-action` 停更在 v2.0.0（2024-04），
-> 其 `action.yml` 固定为 `node20`、内置 `@actions/core@1.2.6` 仍使用已废弃的 `set-output` 命令，
-> 因此持续产生「Node.js 20 弃用」与「`set-output` 弃用」两条告警，且**上游无 Node 24 版本可升**。
-> 其能力（静态安全分析）现由 `CodeQL.yml`（Python 语义级分析，单运行器单版本——Python 查询与 OS/版本无关，多矩阵只增成本不加覆盖）
-> 与 `ai-audit-scheduled.yml`（消费 CodeQL 告警做 AI 自动分流）承接，
-> 故直接移除该工作流以根治告警，避免为消警而长期背负一个无人维护的 Action。
+任何会执行 PR（含 fork）受控代码的工作流，严禁在同一 runner / 同一 job 内暴露任何长期令牌（PAT、云凭证等）——PR 代码可留下后台进程窃取随后注入的 Secret。涉及令牌的工作流应做权限隔离（令牌 job 与不可信源码物理分离），或把持令牌步骤限制在可信 push 事件。
 
-#### 10.8.1 AI 审计工作流（`ai-audit-scheduled.yml`）
+#### 10.8.2 Release 与版本
 
-本仓库真正的安全自动化核心是 `ai-audit-scheduled.yml`：在 `CodeQL.yml`（name: 「代码质量分析」）
-完成后，用 `workflow_run` 触发，对 CodeQL 告警做 AI 自动分流。
-
-> ⚠️ **审计范围（勿误读为「仅本次运行」）**：该工作流拉取的是**仓库中所有仍处于 open 状态的
-> CodeQL 告警**（`state=open&tool_name=CodeQL`，逐页取全），**并非**仅与触发它的那次 CodeQL 运行
-> 相关联的告警。因此当仓库里还残留更早扫描产生的 open 告警时，本次审计同样会把它们一并纳入分流。
-> `CodeQL.yml` 的完成事件只决定**何时触发**，不限定**审哪些**告警。
-
-该工作流采用**令牌与不可信源码物理隔离**的两段式设计（详细安全模型见工作流头部注释，勿削弱）：
-
-- `triage` job：**无仓库写权限**，但**并非不接触任何凭据**。它在**可信 ref**（默认分支 / 手动触发的本次 ref）上检出源码、
-  产出结构化审计结论 artifact；`if` 门禁要求上游运行的 `head_repository` 属于本仓库，从源头掐断 fork 源码流入。
-  实际注入的凭据为：`AI_API_ENDPOINT` / `AI_API_TOKEN` / `AI_MODEL_NAME`（调用 LLM 做分流，**不具备任何仓库写能力**）、
-  只读的 `GITHUB_TOKEN`（读 CodeQL 告警）与可选的 `MCP_CONFIG`（MCP Server 配置）。**它绝不接触 `GH_PAT`。**
-  ⚠️ **唯一例外是 `MCP_CONFIG`**：它可能内嵌**由使用者自行提供**的 GitHub 凭据，其权限范围**不受本工作流约束**；
-  故「`triage` 无仓库写能力」**仅在 `MCP_CONFIG` 内嵌凭据被配为只读时成立**（不配则最稳妥）。
-- `publish` job：**唯一持 `GH_PAT` 的 job**，不检出 / 不执行任何不可信源码，只消费 artifact 里的结构化结论；
-  漏洞细节走私密 security advisory，公开 Issue 只留脱敏占位指纹。它**不注入** `AI_*` 凭据，实际只注入 `GH_PAT`。
-
-**每个 job 实际注入的凭据（维护者扩展/评估边界时以此为准，勿再声称 `triage` 不含任何 Secret）：**
-
-| job | 注入的凭据 | 用途 | 仓库写能力 |
-| --- | --- | --- | --- |
-| `triage` | `AI_API_ENDPOINT`、`AI_API_TOKEN`、`AI_MODEL_NAME`、`GITHUB_TOKEN`（只读）、`MCP_CONFIG`（可选） | 调用 LLM 分流 + 读取 CodeQL 告警 | ❌ 无（仅 `security-events: read` / `contents: read`）<br>⚠️ **条件成立**：`MCP_CONFIG` 内嵌凭据须为只读，否则其写能力由使用者自行决定 |
-| `publish` | `GH_PAT` | 读 `security_events` + 写 `issues/repo`，创建 Issue / 私密公告 | ✅ 有 |
-
-> ⚠️ 边界澄清：**「无仓库写权限」≠「无凭据」**。`triage` 会执行 LLM 调用并持有 `AI_API_TOKEN`、只读 `GITHUB_TOKEN`
-> 与可选的 `MCP_CONFIG`，因此任何进入 `triage` 环境的代码**都可能接触这些凭据**；其安全前提是
-> 「**`AI_*` 与只读 `GITHUB_TOKEN` 不具备仓库写能力** + 仅在可信 ref 上检出源码 + **`MCP_CONFIG` 若启用，
-> 其内嵌 GitHub 凭据已自行配为只读**」，而非「没有 Secret」。`GH_PAT` 则仅注入 `publish`。
-> ⚠️ **勿把「无仓库写能力」当作对 `MCP_CONFIG` 的兜底**：`MCP_CONFIG` 内嵌凭据的权限范围**不受本工作流约束**，
-> 它既可能只读、也可能带写权限——本工作流的「无仓库写能力」结论**以「该凭据被配为只读」为附加前提**，
-> 而非无条件成立。维护者在评估暴露面时，必须把它单独计入。
-
-所需 Secrets（仓库 Settings → Secrets and variables → Actions）：`AI_API_ENDPOINT` / `AI_API_TOKEN` /
-`AI_MODEL_NAME`（AI 分流，**注入 triage**）与 `GH_PAT`（读 security_events + 写 issues/repo
-+ `Repository security advisories` **读+写**（查询/创建私密公告；**读权限与写权限缺一不可**：
-缺读权限则无法做公告去重，只能按「宁可跳过、不可重复」处理该条告警），**仅注入 publish**）；
-`MCP_CONFIG` 可选（注入 triage，**其内嵌 GitHub 凭据须自行配为只读**，否则请勿启用）。**所有令牌严禁写进代码、`.cnb.yml`、文档或评论。**
-
-> ⚠️ **`publish` 的逐条容错取舍（勿简化成「失败就整体退出」）**：逐条循环对**单条可恢复**
-> 的失败（列公告失败 / 建公告失败 / 编号守卫拦截 / 公告去重翻页超限）一律 `continue` 跳过该条
-> 并计入 `SKIPPED`，而非让 `set -euo pipefail` 终止整个 job——否则一次 `GH_PAT` 权限缺配
-> 就会让**整批**告警既不建公告也不建 Issue，维护者只见「job failed」而不知漏了哪些。判据是
-> **「这条失败了，下一条还能不能安全地独立判断」**：能（列公告失败、建公告失败）就跳过继续；
-> 不能（查既有 Issue 失败、创建后自愈查询失败、Issue 去重翻页超限）才 `exit 1` 交维护者介入。
-> 另：两个去重辅助函数均设翻页硬上限 `MAX_DEDUPE_PAGES`（公告侧超限跳过、Issue 侧超限停止），
-> 防上游异常时无限翻页拖到 Actions 超时。
->
-> 🔧 **两处极易改错、且改错后果比「job 失败」更重的写法（勿「优化」回去）**：
-> 1. **列公告失败不得写成 `if ! X="$(find_advisory_by_alert ...)"`**：该函数的诊断信息写在
->    **stdout**，「`if` 条件上下文关闭 `errexit`」会让脚本在失败后继续执行，而变量已被写入
->    诊断文本 → 被当作「已存在的公告 ID」嵌进**公开 Issue 正文**。必须用「先无条件赋值、
->    再由退出码分流」。同理赋值右侧**禁止** `|| true`（会吞掉退出码，把失败抹成「未找到」→ 重复建公告）。
-> 2. **建公告失败必须判退出码**，不能只判结果为空：403/404 时 `curl -f` 退出非 0 但响应体
->    仍是 JSON，`jq -r '.ghsa_id // ""'` 得空串、退出码却是 0；只看空串会让 `pipefail` 直接终止整个 job。
->     `if ! X="$(curl ... | jq ...)"` + 「退出码 0 但 `ghsa_id` 为空/`null`」兜底，二者缺一不可。
-
-#### 10.8.2 令牌安全通行原则（PR 受控代码不得接触 Secret）
-
-任何**会执行 PR（含 fork）受控代码**的工作流，都**严禁**在同一 runner / 同一 job 内暴露任何长期令牌
-（Codecov token、PAT、云凭证等）：
-
-- 上游 PR 可在测试中留下后台进程，等后续步骤注入 Secret 后读取其环境变量并外泄。
-- 由此可导致：伪造覆盖率上报、伪造审计结论、越权写仓库等。
-- 正解：① 对 PR **免令牌**上传（如公开仓库的非受保护分支上传）；② 或把**持令牌的上传限制在可信 push 事件**（如 `push: main`）；
-  ③ 或沿用 §10.8.1 的两段式隔离（令牌 job 与不可信源码物理分离）。
-
-本仓库 `ai-audit-scheduled.yml` 已按第 ③ 条落实；新增任何涉及令牌的工作流都必须先过这条原则。
-
-#### 10.8.3 覆盖率链路（Codecov 单一来源）
-
-覆盖率上报**只有一条链路**：GitHub 侧的 `.github/workflows/coverage.yml` + 仓库根 `codecov.yml`，
-在 GitHub `push`(main) / `pull_request` 时产出 `coverage.xml` 并上报 Codecov。
-
-> **CNB 侧（`.cnb.yml`）不做覆盖率上报**：CNB 只负责把代码同步到 GitHub 镜像仓库，
-> 覆盖率统一由 GitHub Actions 侧上报。改动覆盖率链路时**不要**往 CNB 侧加回上报。
-
-**本仓库关键约定（与生图插件模板不同，改动前务必先读）：**
-
-- 覆盖率用 `src` 作为计数源：`python -m coverage run --source=src -m pytest tests -q`。
-  - 本仓库是「插件根 `main.py` + `src/` 源码包」布局，业务逻辑全在 `src/`，故以 `src` 计数；
-    `main.py` 仅做注册转发，不纳入统计（否则会产生 `module-not-imported` 噪声）。
-  - `--source` 必须用**包/模块名**（此处为 `src`），coverage 才会写出相对的 `SF` 路径（如 `src/core/config.py`）；
-    若误用绝对路径，`SF` 会退化成 `/home/runner/work/...`，Codecov 路径映射后匹配不到文件，覆盖率恒为 0。
-- 报告格式固定为 `coverage.xml`（`coverage xml -o coverage.xml`），`codecov.yml` 的 `flags.unittests.paths`
-  必须与 `--source=src` 的计数口径一致，即**只列 `src/`**。
-  - ⚠️ **不要把 `main.py` 加进 `paths`**：`main.py` 仅做注册转发，已被 `--source=src` 排除在统计之外，
-    `coverage.xml` 的文件清单里不会出现它。把 `main.py` 写进 `paths` 只会凭空多出一个匹配不到任何
-    上报文件的条目；同理，也不要照搬上游模板里带 `main.py` 的旧写法。
-- **`CODECOV_TOKEN` 只能来自 GitHub Secrets 注入**（`secrets.CODECOV_TOKEN`），**严禁**写进代码、
-  `.cnb.yml`、文档或评论；未配置 token 时上报步骤 `continue-on-error` 跳过，CI 不失败（仅留存 `coverage-xml` 工件），属预期行为。
-- `codecov.yml` 的 `project` / `patch` 门禁目前均为 `informational: true`（只提示不卡 PR）；
-  要收紧时改这两处，而不是在 CI 里加 `--fail-under`。
-- **测试矩阵 `3.12/3.13/3.14`，但只有首版本（3.12）上报 Codecov**：多版本重复上报同一份
-  源码的覆盖率没有增量信息，只会让 Codecov 侧互相覆盖、徽章抖动；其余版本只负责「跑通」。
-  矩阵版本一旦调整，`if: matrix.python-version == '<首版本>'` 的判定必须同步修改。
-- 依赖安装只走 `pip install -r requirements-dev.txt`（`-r requirements.txt` 再叠加测试工具），
-  **不再**在 CI 里逐个 `pip install pytest coverage`——测试工具版本由该文件承载、由 Dependabot 跟踪。
-- **完成 Codecov 接线后仍需人工做一步**：用 GitHub 账号在 Codecov 授权本仓库并让 CI 成功上报一次，
-  徽章才会从 unknown 变为真实百分比。
+- 版本号维护在 `metadata.yaml`（当前 `v0.0.1`），变更记录写在 `CHANGELOG.md`，遵循 Keep a Changelog 与语义化版本。
+- 打 tag 前先更新 `metadata.yaml` 的 `version` 并合入，再由 `release.yml` 触发发布；日常 PR 不写未发布 changelog 条目。
 
 ---
 
 ### 10.9. Agent 工作指引
 
-1. **先读配置再动手**：涉及新配置项时同步更新 `_conf_schema.json` 与 `core/config.py`。
-2. **保持分层**：命令逻辑放 `commands/`，可复用能力放 `core/`，上游 API 调用放 `gitee/`，LLM 工具放 `llm_tools/`。
-3. **复用基础设施**：防抖统一用 `core/command_utils.check_rate_limit`，比例解析统一用 `parse_prompt_and_size`。
-4. **新增指令**：在 `main.py` 的 `ai_gitee_group` 注册，并在 `commands/` 与 `commands/__init__.py` 中实现/导出。
-5. **新增风格**：只改 `commands/style_prompts.json`，不写死代码。
-6. **提交前**：运行 `pre-commit run --all-files`，确认 black/flake8/mypy 通过。
-7. **提交信息**：使用 Conventional Commits 中文描述。
-8. **不要把密钥写进代码或文档**；Tokens（`GH_PAT` / `CODECOV_TOKEN` 等）一律通过 GitHub Secrets / 密钥仓库注入。
-9. **令牌与 PR 受控代码隔离**：任何会执行 PR 代码的工作流，严禁在同一 runner/job 暴露长期令牌；新建工作流前必读 §10.8.2，涉及 AI 审计改 §10.8.1。
+1. **先读代码再动手**：改玩法前读 `game_session.py` 的实际状态机与 `game_logic.py` 的算分/存储逻辑，勿以 `plugin_features/` 的规划文档当现状。
+2. **保持分层**：命令注册与消息分发在 `main.py`，纯逻辑与数据类型在 `game_logic.py`，会话状态机在 `game_session.py`，数据模型在 `models.py`。
+3. **新增指令**：在 `main.py` 用 `@command` 注册处理器；新增游戏内消息则在 `handle_message` 对应 `GamePhase` 分支里加匹配，并同步 `cmd_blackjack` 帮助文本与 README。
+4. **新增阶段 / 动作**：在 `GamePhase` 加枚举、`GameSession` 加 `action_*`，沿用 `_processing` 互斥与 `_timer_task` 超时模式。
+5. **改配置**：只改 `models.py:BlackjackConfig`，并同步 README 的说明。
+6. **提交前**：运行 `pre-commit run --all-files`，确认 gitleaks / 基础文件检查通过。
+7. **提交信息**：Conventional Commits，中文描述。
+8. **不要把密钥写进代码或文档**；令牌类 Secret 一律通过环境变量 / 密钥仓库注入。
 
 ---
 
 ### 10.10. 参考文档
 
-- `README.md` — 项目介绍与文档导航
-- `docs/DEVELOPMENT_GUIDE.md`、`docs/COMPLETE_DEVELOPER_GUIDE.md` — 开发/架构指南
-- `docs/FUNCTIONS_OVERVIEW.md` — 完整功能总览
-- `docs/IMPLEMENTATION_ROADMAP.md` — 实现路线图
-- `CONTRIBUTING.md`、`CODE_OF_CONDUCT.md` — 贡献与社区规范
+- `README.md` — 项目介绍、命令列表与游戏规则
+- `CHANGELOG.md` — 版本变更记录
+- `CONTRIBUTING.md` / `SECURITY.md` — 贡献与安全规范
+- `plugin_features/` — 按主题分类的功能规划 / 设计文档（非已实现代码）
