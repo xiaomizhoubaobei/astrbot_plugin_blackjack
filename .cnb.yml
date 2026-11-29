@@ -5,7 +5,7 @@ $:
           imports:
             - https://cnb.cool/XMZZUZHI/key/-/blob/main/Claude.yml
           runner:
-            cpus: 32
+            cpus: 64
           services:
             - vscode
             - docker
@@ -13,15 +13,6 @@ $:
               - name: 授予install_gpg_keys.sh权限
                 script:
                     - chmod +x /workspace/install_gpg_keys.sh
-              - name: 安装iflow CLI
-                script:
-                    - npm i -g @iflow-ai/iflow-cli@latest
-                    - echo "iflow CLI安装完成"
-              - name: 下载并替换settings.json
-                script:
-                    - mkdir -p /root/.iflow
-                    - curl -o /root/.iflow/settings.json https://cnb-1329111128.cos.ap-guangzhou.myqcloud.com/1.json
-                    - echo "已下载并替换 /root/.iflow/settings.json"
               - name: 安装claude CLI
                 script:
                     - npm install -g @anthropic-ai/claude-code
@@ -34,10 +25,6 @@ $:
                 script:
                     - npm install -g @tencent-ai/codebuddy-code
                     - echo "CodeBuddy CLI安装完成"
-              - name: 安装KIMI code
-                script:
-                    - curl -LsSf https://code.kimi.com/install.sh | bash
-                    - echo "KIMI code安装完成"
               - name: 安装Qoder CLI
                 script:
                   - curl -fsSL https://qoder.com/install | bash
@@ -52,11 +39,6 @@ $:
                     - sudo apt-get install -y git-lfs
                     - git lfs install
                     - echo "Git LFS安装完成"
-              - name: 创建codebuddy配置文件夹
-                script:
-                    - mkdir -p root/.codebuddy
-                    - curl -o root/.codebuddy/models.json https://cnb-1329111128.cos.ap-guangzhou.myqcloud.com/codebuddy.json
-                    - echo "已创建 root/.codebuddy 文件夹并下载 models.json"
               - name: 克隆Astrbot并重新克隆
                 script:
                   - git clone https://github.com/AstrBotDevs/AstrBot.git /tmp/astrbot-tmp
