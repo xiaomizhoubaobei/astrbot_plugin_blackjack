@@ -13,6 +13,9 @@
 ![Maintenance](https://img.shields.io/badge/Maintained%3F-yes-green.svg)
 ![Status](https://img.shields.io/badge/status-active-success.svg)
 ![Repo Size](https://img.shields.io/github/repo-size/xiaomizhoubaobei/astrbot_plugin_blackjack.svg)
+[![Repo Age](https://commit.cool/badge/age/XMZZUZHI/Astrbot/astrbot_plugin_blackjack)](https://cnb.cool/XMZZUZHI/Astrbot/astrbot_plugin_blackjack)
+[![Issue Close Rate](https://commit.cool/badge/issues/close_rate/XMZZUZHI/Astrbot/astrbot_plugin_blackjack)](https://cnb.cool/XMZZUZHI/Astrbot/astrbot_plugin_blackjack)
+[![PR Merge Rate](https://commit.cool/badge/pull/merge_rate/XMZZUZHI/Astrbot/astrbot_plugin_blackjack)](https://cnb.cool/XMZZUZHI/Astrbot/astrbot_plugin_blackjack)
 
 一个基于AstrBot框架的21点游戏插件，支持PVE和PVP模式，具有完整的赌场级21点规则。
 
