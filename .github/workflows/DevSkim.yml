@@ -6,6 +6,9 @@ name: 'DevSkim 多环境分析'
 on:
   pull_request:
     branches: [ "main" ]
+    # 纯文档变更（*.md）不触发扫描，避免文档 PR 空跑 12 个 job
+    paths-ignore:
+      - '**/*.md'
 
 permissions:
   contents: read

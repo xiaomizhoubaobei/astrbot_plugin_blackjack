@@ -833,6 +833,12 @@ pre-commit run --all-files
 
 `.cnb.yml`：CNB 在 `main` push 时通过 `git-sync` 把代码同步到 GitHub 镜像仓库 `xiaomizhoubaobei/astrbot_plugin_blackjack`（仅同步 `main` 分支）。
 
+**流水线触发过滤（强制）**：代码扫描类 workflow（bandit / DevSkim / 覆盖率 / IaC 扫描等）**必须配置 `paths` / `paths-ignore`**，让纯文档变更（`*.md`）不触发扫描，避免文档 PR 白跑十几个 job：
+
+- bandit / DevSkim / coverage：`paths-ignore: ['**/*.md']`；
+- IaC 扫描（tfsec）：用 `paths` 白名单只在 IaC 文件实际变更时触发（本仓库暂无 IaC 文件，空跑无意义）；
+- 新增 workflow 时默认带过滤条件；不扫代码内容的 workflow（stale / release / 评分）除外。
+
 #### 10.8.1 令牌安全通行原则
 
 任何会执行 PR（含 fork）受控代码的工作流，严禁在同一 runner / 同一 job 内暴露任何长期令牌（PAT、云凭证等）——PR 代码可留下后台进程窃取随后注入的 Secret。涉及令牌的工作流应做权限隔离（令牌 job 与不可信源码物理分离），或把持令牌步骤限制在可信 push 事件。

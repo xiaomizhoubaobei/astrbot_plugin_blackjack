@@ -6,6 +6,12 @@ name: tfsec
 on:
   pull_request:
     branches: [ "main" ]
+    # 本仓库暂无 IaC 文件；仅在 Terraform/HCL 文件实际变更时才运行，
+    # 避免每次 PR 都空跑。后续引入 IaC 时此过滤自动生效。
+    paths:
+      - '**/*.tf'
+      - '**/*.tfvars'
+      - '**/*.hcl'
 
 permissions:
   contents: read

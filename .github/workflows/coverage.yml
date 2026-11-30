@@ -7,6 +7,9 @@ on:
   pull_request:
     branches:
       - main
+    # 纯文档变更不触发单测与覆盖率上报（覆盖范围不变）
+    paths-ignore:
+      - '**/*.md'
   workflow_dispatch:
 
 # 同一分支/PR 的旧运行自动取消，避免重复上报造成徽章抖动
