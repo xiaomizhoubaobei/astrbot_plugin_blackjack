@@ -52,6 +52,9 @@ main:
       pull_request:
         - docker:
             image: docker.cnb.cool/xmzzuzhi/cnb-docker/python:0.0.1
+            volumes:
+              - /root/.cache/pip:copy-on-write
+              - /root/.cache/pre-commit:copy-on-write
           runner:
             cpus: 4
           stages:
