@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": [
+      "WebFetch(domain:cnb.cool)",
+      "Bash(env)",
+      "Bash(echo *)",
+      "Bash(python -)",
+      "Bash(python -c *)",
+      "Bash(python -m pytest *)",
+      "Bash(pip install *)",
+      "Bash(pip config *)",
+      "Bash(timeout 20 pip download *)",
+      "Bash(pre-commit run *)",
+      "Bash(PIP_INDEX_URL=https://pypi.org/simple pre-commit run *)",
+      "Bash(git *)",
+      "Bash(gh *)",
+      "Bash(gpg --list-secret-keys *)",
+      "Bash(awk *)",
+      "Bash(bash install_gpg_keys.sh)",
+      "Bash(curl -sS https://api.cnb.cool/swagger.json -o /tmp/cnb-swagger.json)"
+    ]
+  }
+}
