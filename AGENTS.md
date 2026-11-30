@@ -833,11 +833,13 @@ pre-commit run --all-files
 
 `.cnb.yml`：CNB 在 `main` push 时通过 `git-sync` 把代码同步到 GitHub 镜像仓库 `xiaomizhoubaobei/astrbot_plugin_blackjack`（仅同步 `main` 分支）。
 
-**流水线触发过滤（强制）**：代码扫描类 workflow（bandit / DevSkim / 覆盖率 / IaC 扫描等）**必须配置 `paths` / `paths-ignore`**，让纯文档变更（`*.md`）不触发扫描，避免文档 PR 白跑十几个 job：
+**流水线触发过滤（强制）**：所有对 `pull_request` 触发的代码扫描 / 测试类 workflow（bandit / DevSkim / 覆盖率 / 依赖审计 / 依赖审查 / IaC 扫描 / 供应链评分）**必须配置 `paths` / `paths-ignore`**，让纯文档变更（`*.md`）不触发，避免文档 PR 白跑十几个 job：
 
-- bandit / DevSkim / coverage：`paths-ignore: ['**/*.md']`；
+- bandit（security-scan）/ DevSkim / coverage / PythonDependencyAudit / dependency-review / Scorecard：`paths-ignore: ['**/*.md']`；
 - IaC 扫描（tfsec）：用 `paths` 白名单只在 IaC 文件实际变更时触发（本仓库暂无 IaC 文件，空跑无意义）；
-- 新增 workflow 时默认带过滤条件；不扫代码内容的 workflow（stale / release / 评分）除外。
+- 一个 workflow 有多个触发事件（push / pull_request）时，**每个事件都要分别声明**过滤；
+- 新增 workflow 时默认带过滤条件；不扫代码内容的 workflow（stale / release / CodeQL 的 paths 已有 `**.py`）除外；
+- ⚠️ 过滤对**基于 main 的新 PR** 生效——**修复必须合入 main 才实际见效**，分支上改了不算。
 
 #### 10.8.1 令牌安全通行原则
 

@@ -6,6 +6,9 @@ name: 'Python 依赖审计'
 on:
   pull_request:
     branches: [ "main" ]
+    # 纯文档变更不触发依赖审计（避免文档 PR 空跑 12 个 job）
+    paths-ignore:
+      - '**/*.md'
   schedule:
     - cron: '0 0 * * 0'
 

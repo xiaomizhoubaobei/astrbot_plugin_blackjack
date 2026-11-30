@@ -11,6 +11,9 @@ name: '依赖项审查'
 on:
   pull_request:
     branches: [ "main" ]
+    # 纯文档变更不触发依赖审查
+    paths-ignore:
+      - '**/*.md'
 
 # 如果在此工作流中使用依赖项提交操作，则需要将此权限设置为:
 #
