@@ -94,9 +94,7 @@ def sign_v4(
     signature = hmac.new(
         signing_key, string_to_sign.encode("utf-8"), hashlib.sha256
     ).hexdigest()
-    return (
-        f"OSS4-HMAC-SHA256 Credential={access_key_id}/{scope}," f"Signature={signature}"
-    )
+    return f"OSS4-HMAC-SHA256 Credential={access_key_id}/{scope},Signature={signature}"
 
 
 def _now_timestamp() -> str:

@@ -71,8 +71,7 @@ def _validate_chunks(chunks: Sequence[Chunk]) -> None:
         preview = ", ".join(duplicates[:5])
         suffix = f" 等 {len(duplicates)} 个" if len(duplicates) > 5 else ""
         raise IngestError(
-            "本次导入存在重复主键（同批次重复会导致整批写入失败）: "
-            f"{preview}{suffix}"
+            f"本次导入存在重复主键（同批次重复会导致整批写入失败）: {preview}{suffix}"
         )
 
 

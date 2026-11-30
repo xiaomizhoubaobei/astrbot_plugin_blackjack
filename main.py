@@ -51,7 +51,9 @@ class BlackjackStar(Star):
                 match = re.search(r"\d+", msg)
                 if match:
                     amount = float(match.group(0))
-                    result = await game.join(user_id, username, event.get_platform_id(), amount)
+                    result = await game.join(
+                        user_id, username, event.get_platform_id(), amount
+                    )
                     if result:
                         await event.send(MessageChain().message(result))
                 return
@@ -132,7 +134,9 @@ class BlackjackStar(Star):
         event.set_result(MessageEventResult().message(msg).use_t2i(False))
 
     @command("blackjack.create", desc="创建新游戏", alias={"start"})
-    async def cmd_blackjack_create(self, event: AstrMessageEvent, nodealer: bool = False):
+    async def cmd_blackjack_create(
+        self, event: AstrMessageEvent, nodealer: bool = False
+    ):
         """创建新游戏
 
         Args:
@@ -141,7 +145,9 @@ class BlackjackStar(Star):
         """
         channel_id = event.session_id
         if channel_id in self.games:
-            event.set_result(MessageEventResult().message("🚫 当前频道已有游戏正在进行。"))
+            event.set_result(
+                MessageEventResult().message("🚫 当前频道已有游戏正在进行。")
+            )
             return
 
         game = GameSession(self.context, self.config, channel_id)
@@ -226,7 +232,9 @@ class BlackjackStar(Star):
             )
             list_str += f"{prefix}{stat.username}: {symbol}{stat.total_profit}\n"
 
-        msg = f"🏆 21点 盈亏排行榜 (Top {len(stats_data)})\n----------------\n{list_str}"
+        msg = (
+            f"🏆 21点 盈亏排行榜 (Top {len(stats_data)})\n----------------\n{list_str}"
+        )
         event.set_result(MessageEventResult().message(msg).use_t2i(False))
 
 

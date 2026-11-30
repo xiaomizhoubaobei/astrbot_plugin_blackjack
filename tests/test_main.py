@@ -2,7 +2,6 @@
 
 import pytest
 
-from astrbot_plugin_blackjack import main as main_mod
 from astrbot_plugin_blackjack.main import BlackjackStar
 from tests.conftest import install_astrbot_stubs
 

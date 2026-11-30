@@ -2,7 +2,7 @@
 
 import pytest
 
-from astrbot_plugin_blackjack.game_logic import GamePhase, HandState, PlayerState
+from astrbot_plugin_blackjack.game_logic import GamePhase, HandState
 from astrbot_plugin_blackjack.game_session import GameSession
 from astrbot_plugin_blackjack.models import BlackjackConfig
 

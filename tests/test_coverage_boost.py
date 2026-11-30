@@ -49,6 +49,7 @@ class _DummyTask:
 @pytest.fixture
 def no_bg_tasks(monkeypatch: pytest.MonkeyPatch) -> None:
     """将 game_session 模块内的 asyncio.create_task 替换为惰性替身。"""
+
     async def _no_sleep(delay: float) -> None:
         return None
 
@@ -327,7 +328,9 @@ def test_draw_card_refills(session: GameSession) -> None:
 
 
 @pytest.mark.asyncio
-async def test_process_turn_finished_and_bust(session: GameSession, monkeypatch) -> None:
+async def test_process_turn_finished_and_bust(
+    session: GameSession, monkeypatch
+) -> None:
     """已完成手牌与爆牌自动推进到下一手。"""
     seen: list[str] = []
     monkeypatch.setattr(gs_mod, "broadcast", make_broadcaster(seen))
@@ -416,7 +419,9 @@ async def test_start_dealer_turn_pvp(session: GameSession, monkeypatch) -> None:
 
 
 @pytest.mark.asyncio
-async def test_start_dealer_turn_draws_until_17(session: GameSession, monkeypatch) -> None:
+async def test_start_dealer_turn_draws_until_17(
+    session: GameSession, monkeypatch
+) -> None:
     """庄家点数低于 17 时持续补牌直到达标。"""
     seen: list[str] = []
     monkeypatch.setattr(gs_mod, "broadcast", make_broadcaster(seen))
@@ -444,7 +449,9 @@ async def test_join_timeout_no_players(session: GameSession, monkeypatch) -> Non
 
 
 @pytest.mark.asyncio
-async def test_join_timeout_pvp_refund(session: GameSession, fake_sp, monkeypatch) -> None:
+async def test_join_timeout_pvp_refund(
+    session: GameSession, fake_sp, monkeypatch
+) -> None:
     """PVP 人数不足时退还注金。"""
     seen: list[str] = []
     monkeypatch.setattr(gs_mod, "broadcast", make_broadcaster(seen))
@@ -534,7 +541,13 @@ async def test_settle_pve_surrender(session: GameSession, fake_sp, monkeypatch) 
 @pytest.mark.asyncio
 async def test_settle_pvp_all_bust(session: GameSession, fake_sp, monkeypatch) -> None:
     """PVP 全员爆牌时系统收回注金。"""
-    fake_sp.store.update({"blackjack_balance_u1": 1000, "blackjack_balance_u2": 1000, "blackjack_balance_u3": 1000})
+    fake_sp.store.update(
+        {
+            "blackjack_balance_u1": 1000,
+            "blackjack_balance_u2": 1000,
+            "blackjack_balance_u3": 1000,
+        }
+    )
 
     seen: list[str] = []
     monkeypatch.setattr(gs_mod, "broadcast", make_broadcaster(seen))
@@ -554,7 +567,13 @@ async def test_settle_pvp_surrender_and_winner(
     session: GameSession, fake_sp, monkeypatch
 ) -> None:
     """PVP 有人投降时，奖池由胜者独得。"""
-    fake_sp.store.update({"blackjack_balance_u1": 1000, "blackjack_balance_u2": 1000, "blackjack_balance_u3": 1000})
+    fake_sp.store.update(
+        {
+            "blackjack_balance_u1": 1000,
+            "blackjack_balance_u2": 1000,
+            "blackjack_balance_u3": 1000,
+        }
+    )
 
     seen: list[str] = []
     monkeypatch.setattr(gs_mod, "broadcast", make_broadcaster(seen))
@@ -577,7 +596,13 @@ async def test_settle_pvp_surrender_and_winner(
 @pytest.mark.asyncio
 async def test_settle_pvp_tie(session: GameSession, fake_sp, monkeypatch) -> None:
     """PVP 平分时并列玩家各自拿回注金。"""
-    fake_sp.store.update({"blackjack_balance_u1": 1000, "blackjack_balance_u2": 1000, "blackjack_balance_u3": 1000})
+    fake_sp.store.update(
+        {
+            "blackjack_balance_u1": 1000,
+            "blackjack_balance_u2": 1000,
+            "blackjack_balance_u3": 1000,
+        }
+    )
 
     monkeypatch.setattr(gs_mod, "broadcast", make_broadcaster([]))
 
